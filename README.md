@@ -20,7 +20,6 @@ cd spaTCL
 ```
 conda create -n spaTCL_env python=3.12
 conda activate spaTCL_env
-pip install -r spaTCL_requirement.txt
 ```
 
 ## 4. Tutorial
