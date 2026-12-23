@@ -2,7 +2,7 @@
 
 ## 1. Overview
 
-![An overview of UNICORN](./overview/overview.jpg "An overview of UNICORN")
+![An overview of spaTCL](./overview.png "An overview of spaTCL")
 
 
 ## 2. Quick Start
@@ -11,34 +11,19 @@ Start by grabbing this source codes:
 
 ```bash
 # Clone the repository
-git clone https://github.com/JYYangg/UNICORN.git
-cd UNICORN
+git clone https://github.com/JYYangg/spaTCL.git
+cd spaTCL
 ```
 
 ## 3. Virtual environment
 
 ```
-conda create -n UNICORN_env python=3.11
-conda activate UNICORN_env
-pip install -r UNICORN_requirement.txt
+conda create -n spaTCL_env python=3.12
+conda activate spaTCL_env
+pip install -r spaTCL_requirement.txt
 ```
 
 ## 4. Tutorial
-
-### 4-1 cut image and extract image feature
-
-```bash
-python image_tool.py --dataset DLPFC --name 151672 --size 224
-```
-
-### 4-2 calculate morphological similarity network
-
-```bash
-python deal_network.py --dataset DLPFC --name 151672 --distance cos --neighbor 6
-```
-
-### 4-3 train
-
 ```python
 import os
 import torch
@@ -46,47 +31,44 @@ import pandas as pd
 import scanpy as sc
 from sklearn import metrics
 import multiprocessing as mp
-import numpy as np
-from UNICORN import *
+from spaTCL import *
 
-device = torch.device('cuda:0' if torch.cuda.is_available() else 'cpu')
+device = torch.device('cuda:1' if torch.cuda.is_available() else 'cpu')
+os.environ['R_HOME'] = 'D:\\R\\R-4.3.2'
 
-dataset = '151672'
-n_clusters = 5 if dataset in ['151669', '151670', '151671', '151672'] else 7
-
-file_fold = f'./data/DLPFC/{dataset}'
-adata = sc.read_visium(file_fold,
-                       count_file='filtered_feature_bc_matrix.h5',
-                       load_images=False)
-adata.var_names_make_unique()
-print(adata)
+dataset = 'HLA1'
+n_clusters = 6
 
 # Load feature matrix
-feature_matrix = np.load(f'./output/emb_{dataset}.npy', allow_pickle=True)
-feature_matrix
-
-# Load adjacency matrix
-adjacency_matrix = pd.read_csv(f'./output/cor_{dataset}_cos.csv', header=None)
-adjacency_matrix = np.array(adjacency_matrix)
-adjacency_matrix
+file_fold = '/content/data/' + dataset + '/'
+adata_omics1 = sc.read_h5ad(file_fold + 'adata_RNA.h5ad')
+adata_omics2 = sc.read_h5ad(file_fold + 'adata_ADT.h5ad')
+adata_omics1.var_names_make_unique()
+adata_omics2.var_names_make_unique()
 
 # Define model
-model = UNICORN(adata,
-                feature_matrix,
-                adjacency_matrix,
-                device=device,
-                learning_rate=0.01,
-                weight_decay=0.0,
-                epochs=800,
-                dim_output=64,
-                random_seed=65,
-                alpha=15,
-                beta=5,
-                gama=15,
-                eta=1,
-                num1=4,
-                num=4,
-                enhance=True)
+model = spaTCL(
+        adata_omics1,
+        adata_omics2,
+        device=device,
+        learning_rate=0.01,
+        weight_decay=0.00,
+        epochs=200,
+        dim_input=3000,
+        dim_output=64,
+        random_seed = 41,
+        dataset = dataset,
+        k1 = 10,
+        k2 = 5,
+        n_clusters = n_clusters,
+        batch_size = 256,
+        K = 6,
+        hidden_size = 256,
+        proj_dim = 128,
+        smi_weight = 10,
+        fused_weight = 1,
+        umi_weight = 0
+        )
 
 # Train model
 adata = model.train()
@@ -95,20 +77,10 @@ adata = model.train()
 from utils import clustering
 
 radius = 50
-tool = 'mclust'
+tool = 'leiden'
+
 if tool == 'mclust':
-    clustering(adata, n_clusters, radius=radius, method=tool, refinement=False)
+   clustering(adata, n_clusters, radius=radius, method=tool, refinement=False)
 elif tool == 'leiden':
-    clustering(adata,
-               n_clusters,
-               radius=radius,
-               method=tool,
-               start=0.01,
-               end=2.0,
-               increment=0.1,
-               refinement=False)
+   clustering(adata, n_clusters, radius=radius, method=tool, start=0.01, end=2.0, increment=0.05, refinement=False)
 ```
-
-## Contact
-
-For any questions or issues, please open an issue on GitHub or contact [yangjiayu@cug.edu.cn]. 
